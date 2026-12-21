@@ -81,12 +81,12 @@ function publicResults() {
   return { schemaVersion: 1, organization: "Intercultural Outreach Initiative", generatedAt: new Date().toISOString(), years: out,
     cumulative: { passiveCreditsRetired2019toLatestTCO2e: PASSIVE_CUMULATIVE_THROUGH_2025 + later } };
 }
+// The feed is public aggregate data only (no personal data, GET only, no cookies), so any website may read it.
 app.options("/api/public/results", (req, res) => {
-  if (PUBLIC_ORIGIN_OK(req.headers.origin)) { res.set("Access-Control-Allow-Origin", req.headers.origin); res.set("Vary", "Origin"); }
-  res.set("Access-Control-Allow-Methods", "GET"); res.sendStatus(204);
+  res.set("Access-Control-Allow-Origin", "*"); res.set("Access-Control-Allow-Methods", "GET, OPTIONS"); res.set("Access-Control-Allow-Headers", "Content-Type"); res.sendStatus(204);
 });
 app.get("/api/public/results", (req, res) => {
-  if (PUBLIC_ORIGIN_OK(req.headers.origin)) { res.set("Access-Control-Allow-Origin", req.headers.origin); res.set("Vary", "Origin"); }
+  res.set("Access-Control-Allow-Origin", "*");
   res.set("Cache-Control", "public, max-age=300");
   res.json(publicResults());
 });
