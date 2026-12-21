@@ -9,6 +9,7 @@ document.querySelectorAll(".navbtn").forEach((btn) => {
     if (btn.dataset.tab === "participants") loadParticipants();
     if (btn.dataset.tab === "groundstaff") loadChecklist();
     if (btn.dataset.tab === "admin") loadAdmin();
+    if (btn.dataset.tab === "staff") loadStaffLog();
   });
 });
 
@@ -311,19 +312,21 @@ document.getElementById("form-staff-flight").addEventListener("submit", async (e
       }),
     });
     showResult(el, true, `${record.originLabel} → ${record.destLabel} (${record.reasonForTravel}): <strong>${record.distanceKm} km</strong>, tier <strong>${record.tier}</strong> → <strong>${fmt(record.emissionsTonsCO2e)} tons CO2e</strong>`);
-    e.target.reset();
+    e.target.reset(); loadStaffLog();
   } catch (err) { showResult(el, false, err.message); }
 });
 
 document.getElementById("form-staff-hotel").addEventListener("submit", async (e) => {
   e.preventDefault();
   const sel = document.getElementById("sh-staff"), opt = sel.selectedOptions[0], el = document.getElementById("sf-result");
-  const record = await api("/api/staff-hotels", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ personId: sel.value, personName: opt.dataset.name, nights: document.getElementById("sh-nights").value, date: document.getElementById("sh-date").value }),
-  });
-  showResult(el, true, `${opt.dataset.name} — ${record.nights} night(s) hotel: <strong>${fmt(record.emissionsTonsCO2e)} tons CO2e</strong>`);
-  e.target.reset();
+  try {
+    const record = await api("/api/staff-hotels", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ personId: sel.value, personName: opt.dataset.name, nights: document.getElementById("sh-nights").value, date: document.getElementById("sh-date").value }),
+    });
+    showResult(el, true, `${esc(opt.dataset.name)} — ${record.nights} night(s) hotel: <strong>${fmt(record.emissionsTonsCO2e)} tons CO2e</strong>`);
+    e.target.reset(); loadStaffLog();
+  } catch (err) { showResult(el, false, err.message); }
 });
 
 document.getElementById("form-staff-local").addEventListener("submit", async (e) => {
@@ -332,10 +335,10 @@ document.getElementById("form-staff-local").addEventListener("submit", async (e)
   try {
     const record = await api("/api/local-transport", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ personId: sel.value, personName: opt.dataset.name, personType: "staff", legKey: document.getElementById("sl-leg").value, amount: document.getElementById("sl-amount").value }),
+      body: JSON.stringify({ personId: sel.value, personName: opt.dataset.name, personType: "staff", legKey: document.getElementById("sl-leg").value, amount: document.getElementById("sl-amount").value, date: document.getElementById("sl-date").value }),
     });
-    showResult(el, true, `${opt.dataset.name} — ${record.label}: <strong>${fmt(record.emissionsTonsCO2e)} tons CO2e</strong>`);
-    e.target.reset();
+    showResult(el, true, `${esc(opt.dataset.name)} — ${record.label}: <strong>${fmt(record.emissionsTonsCO2e)} tons CO2e</strong>`);
+    e.target.reset(); loadStaffLog();
   } catch (err) { showResult(el, false, err.message); }
 });
 
@@ -690,3 +693,76 @@ document.getElementById("restore-btn")?.addEventListener("click", async () => {
   } catch (e) { msg.textContent = e.message; }
 });
 loadBackupStatus();
+
+
+// ================= STAFF TRAVEL LOG (grouped by staff member) =================
+const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
+let STAFF_LOG = { staff: [], rows: [] };
+const recYear = (r) => String(r.date || r.enteredAt || "").slice(0, 4);
+const recDate = (r) => r.date ? new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : `<span class="leg-meta">entered ${new Date(r.enteredAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>`;
+
+async function loadStaffLog() {
+  const box = document.getElementById("staff-log");
+  if (!box) return;
+  try {
+    const [staff, flights, nights, local] = await Promise.all([api("/api/staff"), api("/api/flights"), api("/api/nights"), api("/api/local-transport")]);
+    const rows = [
+      ...flights.filter((f) => f.personType === "staff").map((f) => ({ kind: "flight", id: f.id, personId: f.personId, personName: f.personName, year: recYear(f), sortKey: f.date || f.enteredAt, date: recDate(f),
+        detail: `${esc(f.originLabel || f.originCode)} → ${esc(f.destLabel || f.destCode)}${f.reasonForTravel ? ` · ${esc(f.reasonForTravel)}` : ""}${f.passengers > 1 ? ` · ${f.passengers} passengers` : ""}${f.distanceKm ? ` · ${f.distanceKm} km` : ""}`, t: f.emissionsTonsCO2e, by: f.enteredBy })),
+      ...nights.filter((n) => n.personType === "staff").map((n) => ({ kind: "hotel", id: n.id, personId: n.personId, personName: n.personName, year: recYear(n), sortKey: n.date || n.enteredAt, date: recDate(n),
+        detail: `${n.nights} hotel night${n.nights === 1 ? "" : "s"}`, nights: n.nights, t: n.emissionsTonsCO2e, by: n.enteredBy })),
+      ...local.filter((l) => l.personType === "staff").map((l) => ({ kind: "local", id: l.id, personId: l.personId, personName: l.personName, year: recYear(l), sortKey: l.date || l.enteredAt, date: recDate(l),
+        detail: `${esc(l.label)} · ${l.oneWayTrips || 1} one-way trip${(l.oneWayTrips || 1) === 1 ? "" : "s"}`, t: l.emissionsTonsCO2e, by: l.enteredBy })),
+    ];
+    STAFF_LOG = { staff, rows };
+    const ysel = document.getElementById("sl-year"), cur = ysel.value;
+    const years = [...new Set(rows.map((r) => r.year).filter((y) => /^\d{4}$/.test(y)))].sort().reverse();
+    ysel.innerHTML = `<option value="all">All years</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join("");
+    ysel.value = cur && [...ysel.options].some((o) => o.value === cur) ? cur : (years.includes(String(new Date().getFullYear())) ? String(new Date().getFullYear()) : "all");
+    renderStaffLog();
+  } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+function renderStaffLog() {
+  const year = document.getElementById("sl-year").value, type = document.getElementById("sl-type").value;
+  const rows = STAFF_LOG.rows.filter((r) => (year === "all" || r.year === year) && (type === "all" || r.kind === type));
+  const KIND = { flight: "Flight", hotel: "Hotel", local: "Local transport" };
+  // one group per staff member on the list, plus anyone found in entries who is no longer on the list
+  const groups = STAFF_LOG.staff.map((s) => ({ key: s.id, name: s.name, rows: [] }));
+  const find = (r) => groups.find((g) => (r.personId && g.key === r.personId)) || groups.find((g) => g.name === r.personName);
+  for (const r of rows) {
+    let g = find(r);
+    if (!g) { g = { key: `x-${r.personName}`, name: r.personName || "(no name)", rows: [], former: true }; groups.push(g); }
+    g.rows.push(r);
+  }
+  const open = new Set([...document.querySelectorAll(".slog[open]")].map((d) => d.dataset.key));
+  const total = rows.reduce((a, r) => a + (r.t || 0), 0);
+  const count = (g, k) => g.rows.filter((r) => r.kind === k).length;
+  document.getElementById("staff-log-summary").innerHTML = `<div class="staff-log-total"><strong>${plural(rows.length, "entry", "entries")}</strong> · <strong>${fmt(Math.round(total * 10000) / 10000)}</strong> tCO₂e ${year === "all" ? "across all years" : `in ${year}`}</div>`;
+  document.getElementById("staff-log").innerHTML = groups.map((g) => {
+    const t = g.rows.reduce((a, r) => a + (r.t || 0), 0);
+    const hn = g.rows.filter((r) => r.kind === "hotel").reduce((a, r) => a + (r.nights || 0), 0);
+    const list = g.rows.sort((a, b) => String(b.sortKey).localeCompare(String(a.sortKey)));
+    return `<details class="slog" data-key="${esc(g.key)}" ${open.has(g.key) ? "open" : ""}>
+      <summary><span class="sname">${esc(g.name)}${g.former ? ' <span class="smeta">(not on staff list)</span>' : ""}</span>
+        <span class="smeta">${plural(count(g, "flight"), "flight")} · ${plural(hn, "hotel night")} · ${plural(count(g, "local"), "local transport entry", "local transport entries")}</span>
+        <span class="stot"><strong>${fmt(Math.round(t * 10000) / 10000)}</strong> tCO₂e</span></summary>
+      ${list.length ? `<table><tr><th>Date</th><th>Type</th><th>Details</th><th class="num">tCO₂e</th><th>Entered by</th><th></th></tr>
+        ${list.map((r) => `<tr><td>${r.date}</td><td>${KIND[r.kind]}</td><td>${r.detail}</td><td class="num">${fmt(r.t)}</td><td>${esc(r.by || "")}</td>
+          <td><button type="button" class="del" data-kind="${r.kind}" data-id="${esc(r.id)}">Delete</button></td></tr>`).join("")}</table>`
+        : `<div class="empty">Nothing entered${year === "all" ? "" : ` for ${year}`}.</div>`}
+    </details>`;
+  }).join("");
+}
+
+document.getElementById("sl-year")?.addEventListener("change", renderStaffLog);
+document.getElementById("sl-type")?.addEventListener("change", renderStaffLog);
+document.getElementById("staff-log")?.addEventListener("click", async (e) => {
+  const b = e.target.closest(".del");
+  if (!b) return;
+  if (!confirm("Delete this entry? Its emissions will be removed from the totals.")) return;
+  const path = { flight: "/api/flights/", hotel: "/api/nights/", local: "/api/local-transport/" }[b.dataset.kind];
+  try { await api(path + encodeURIComponent(b.dataset.id), { method: "DELETE" }); loadStaffLog(); }
+  catch (err) { alert(err.message); }
+});
+loadStaffLog();

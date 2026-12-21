@@ -68,3 +68,18 @@ input[data-edit-nights].editing { background: white; color: var(--text); border-
 .welcome-steps li { margin-bottom: 6px; }
 .userbox { margin-left: 16px; color: #d8e6da; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; }
 textarea { font-size: 14px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; width: 100%; font-family: inherit; }
+
+/* staff travel log */
+.slog { border: 1px solid var(--border); border-radius: 8px; margin: 8px 0; background: white; }
+.slog > summary { margin: 0; padding: 10px 12px; display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; list-style: none; }
+.slog > summary::-webkit-details-marker { display: none; }
+.slog > summary::before { content: "▸"; color: var(--green-dark); }
+.slog[open] > summary::before { content: "▾"; }
+.slog .sname { font-size: 14px; min-width: 170px; }
+.slog .smeta { font-weight: 400; color: #6b7266; font-size: 12px; }
+.slog .stot { margin-left: auto; font-size: 13px; }
+.slog table { border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.slog td.num, .slog th.num { text-align: right; white-space: nowrap; }
+.slog .del { background: none; border: 1px solid #e3c4c4; color: #b23b3b; border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12px; }
+.slog .empty { padding: 10px 12px; color: #6b7266; font-size: 13px; }
+.staff-log-total { font-size: 13px; margin: 6px 0 10px; }

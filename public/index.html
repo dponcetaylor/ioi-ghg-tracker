@@ -151,11 +151,23 @@
         <label>Staff member<select id="sl-staff" required></select></label>
         <label>Leg<select id="sl-leg"></select></label>
         <label>One-way trips<input id="sl-amount" type="number" min="1" value="1" /></label>
+        <label>Date<input id="sl-date" type="date" /></label>
       </div>
       <button type="submit">Add local transport</button>
     </form>
 
     <div id="sf-result" class="result"></div>
+
+    <div class="card" id="staff-log-card">
+      <h2>Staff travel entered</h2>
+      <p class="hint">Everything entered on this page, grouped by staff member. Click a name to see their flights, hotel stays and local transport. Delete an entry if it was added by mistake, then add it again correctly.</p>
+      <div class="row">
+        <label>Year<select id="sl-year"></select></label>
+        <label>Show<select id="sl-type"><option value="all">All entries</option><option value="flight">Flights only</option><option value="hotel">Hotel stays only</option><option value="local">Local transport only</option></select></label>
+      </div>
+      <div id="staff-log-summary"></div>
+      <div id="staff-log"></div>
+    </div>
   </section>
 
   <!-- EMISSIONS & MITIGATION MONTHLY -->
