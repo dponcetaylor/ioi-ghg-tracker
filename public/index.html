@@ -266,7 +266,13 @@
     <div class="card">
       <h2>Backup</h2>
       <p class="hint">Download all data as a file. Do this regularly (e.g. monthly) and keep it somewhere safe.</p>
-      <a class="btn" href="/api/admin/backup">Download backup</a>
+      <p id="backup-status" class="hint"></p>
+      <a class="btn" href="/api/admin/backup" id="backup-dl">Download backup</a>
+      <h3 style="margin-top:16px">Restore from a backup</h3>
+      <p class="hint">Only if data is lost or damaged. This replaces ALL current data with the backup file. A safety copy of the current data is saved on the server first. Staff accounts and passwords are not changed.</p>
+      <input type="file" id="restore-file" accept=".json">
+      <label>Type RESTORE to confirm <input id="restore-confirm" placeholder="RESTORE"></label>
+      <button type="button" class="btn small danger" id="restore-btn">Restore</button> <span id="restore-msg" class="result"></span>
     </div>
     <div class="card">
       <h2>Recent activity</h2>

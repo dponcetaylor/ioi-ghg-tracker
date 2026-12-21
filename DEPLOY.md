@@ -33,7 +33,9 @@ Keep your existing free link (the award demo) untouched. This creates a SEPARATE
 7. In Render -> Environment, you may now delete `ADMIN_PASSWORD` (the account already exists).
 
 ## D. Ongoing
-- **Admin -> Download backup** regularly (e.g. monthly) and keep the file somewhere safe.
+- **Monthly backup:** on the 1st of each month, log in as admin, go to **Admin -> Backup -> Download backup**, and save the file to the shared IOI Drive folder "GHG tool backups" (name it with the date; the app does this). Keep at least 12 months. The Admin page shows the date of the last backup and turns red after 31 days.
+- **Restore:** Admin -> Backup -> Restore from a backup. Choose the file, type RESTORE, click Restore. A safety copy of the current data is saved on the server first. Staff accounts are not changed.
+- Test a restore once on a copy of the data (e.g. locally) so you know it works before you need it.
 - To update the app: upload changed files to the GitHub repository; Render redeploys by itself. Your data stays on the disk.
 - Forgotten password: Admin -> Reset password.
 - Own web address (optional): Render -> Settings -> Custom Domains, e.g. `ghg.ioi.ngo`, then add the record Render shows to your domain's DNS.

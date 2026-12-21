@@ -65,6 +65,15 @@ function publicResults() {
       volunteerHouseNights: H ? null : X.volunteerHouseNights,
       passiveCreditsRetiredTCO2e: passive[y] ? passive[y].tCO2e : null, passiveCreditsCertificateDate: passive[y] ? passive[y].date || null : null,
       electricityFactorKgPerKwh: require("./data/factors").electricityFactor(y),
+      breakdownTCO2e: (() => {
+        const rd = calc.round;
+        let b;
+        if (H) { const L = H.lines; b = { participantFlights: L.participantFlights, staffFlights: L.teamFlights, accommodation: L.hotelNights + L.homestayNights, localTransport: L.localTransport, utilitiesAndOperations: L.utilities + L.staffTravelOther + L.agriTransport + L.shipping, waste: L.waste, food: L.meals }; }
+        else b = { participantFlights: t.participantFlights, staffFlights: t.staffFlights, accommodation: t.nights, localTransport: t.localTransport, utilitiesAndOperations: t.utilities, waste: t.waste, food: t.meals };
+        const out = {}; for (const k in b) out[k] = rd(b[k]);
+        out.reconciliation = rd(gross - Object.values(out).reduce((x, v) => x + v, 0)); // rounding / published-total adjustment
+        return out;
+      })(),
       reportUrl: fin ? `/reports/IOI-GHG-Report-${y}.pdf` : null,
     });
   }
@@ -133,9 +142,25 @@ app.patch("/api/admin/users/:id", adminOnly, (req, res) => {
 });
 app.get("/api/admin/audit", adminOnly, (req, res) =>
   res.json(db.prepare("SELECT at,username,action,detail FROM audit ORDER BY id DESC LIMIT 300").all()));
+app.get("/api/admin/backup-status", adminOnly, (req, res) => {
+  const last = (readData().settings || {}).lastBackupAt || null;
+  const days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
+  res.json({ lastBackupAt: last, daysAgo: days, overdue: days === null || days > 31 });
+});
+app.post("/api/admin/restore", adminOnly, (req, res) => {
+  const b = req.body && req.body.data;
+  if (!b || !Array.isArray(b.participants) || !Array.isArray(b.groundStaffEntries) || !Array.isArray(b.flights) || !Array.isArray(b.nights)) return res.status(400).json({ error: "This does not look like an IOI backup file." });
+  if (req.body.confirm !== "RESTORE") return res.status(400).json({ error: "Type RESTORE to confirm." });
+  const fs = require("fs"), pth = require("path");
+  const dir = process.env.DATA_DIR || pth.join(__dirname, "data");
+  try { fs.writeFileSync(pth.join(dir, `pre-restore-${new Date().toISOString().replace(/[:.]/g, "-")}.json`), JSON.stringify(readData())); } catch (e) { /* best effort safety copy */ }
+  store.write(b);
+  res.json({ ok: true, participants: b.participants.length, entries: b.groundStaffEntries.length });
+});
 app.get("/api/admin/backup", adminOnly, (req, res) => {
+  { const d = readData(); d.settings = { ...(d.settings || {}), lastBackupAt: new Date().toISOString() }; store.write(d); }
   res.setHeader("Content-Disposition", `attachment; filename="ioi-ghg-backup-${new Date().toISOString().slice(0, 10)}.json"`);
-  res.json({ exportedAt: new Date().toISOString(), data: readData(), users: db.prepare("SELECT username,display_name,role,active FROM users").all() });
+  res.json({ exportedAt: new Date().toISOString(), data: readData(), format: "ioi-ghg-backup-v1", users: db.prepare("SELECT username,display_name,role,active FROM users").all() });
 });
 
 

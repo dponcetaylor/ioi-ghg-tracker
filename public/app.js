@@ -668,3 +668,25 @@ document.getElementById("pc-save")?.addEventListener("click", async () => {
     document.getElementById("pc-msg").textContent = "Saved.";
   } catch (e) { document.getElementById("pc-msg").textContent = e.message; }
 });
+
+
+async function loadBackupStatus() {
+  try {
+    const r = await api("/api/admin/backup-status");
+    const el = document.getElementById("backup-status");
+    el.innerHTML = r.lastBackupAt ? `Last backup downloaded: <strong>${new Date(r.lastBackupAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</strong> (${r.daysAgo} days ago).` : "<strong>No backup has been downloaded yet.</strong>";
+    el.style.color = r.overdue ? "#b23b3b" : "";
+    if (r.overdue) { el.innerHTML += " <strong>A monthly backup is due.</strong>"; const nav = document.getElementById("admin-nav"); if (nav && !nav.textContent.includes("!")) nav.textContent += " (!)"; }
+  } catch (e) { /* not admin */ }
+}
+document.getElementById("backup-dl")?.addEventListener("click", () => setTimeout(loadBackupStatus, 2500));
+document.getElementById("restore-btn")?.addEventListener("click", async () => {
+  const f = document.getElementById("restore-file").files[0], msg = document.getElementById("restore-msg");
+  if (!f) { msg.textContent = "Choose a backup file first."; return; }
+  try {
+    const parsed = JSON.parse(await f.text());
+    const r = await api("/api/admin/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: parsed.data, confirm: document.getElementById("restore-confirm").value }) });
+    msg.textContent = `Restored: ${r.participants} participants, ${r.entries} monthly entries. Reload the page.`;
+  } catch (e) { msg.textContent = e.message; }
+});
+loadBackupStatus();
