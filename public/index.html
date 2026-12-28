@@ -202,7 +202,14 @@
     </form>
 
     <div id="gs-result" class="result"></div>
-    <h2>Entries this session</h2>
+    <h2>Monthly entries</h2>
+    <p class="hint">Click a column heading to sort; click again to reverse. Use the filters to narrow the list.</p>
+    <div class="row">
+      <label>Year<select id="gsf-year"></select></label>
+      <label>Type<select id="gsf-type"><option value="all">All types</option><option value="utility">Utility</option><option value="waste">Waste</option><option value="mitigation">Mitigation</option></select></label>
+      <label>Category<select id="gsf-cat"><option value="all">All categories</option></select></label>
+    </div>
+    <div id="gs-total" class="hint"></div>
     <div id="gs-table"></div>
   </section>
 

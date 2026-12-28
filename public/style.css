@@ -83,3 +83,9 @@ textarea { font-size: 14px; padding: 8px 10px; border: 1px solid var(--border); 
 .slog .del { background: none; border: 1px solid #e3c4c4; color: #b23b3b; border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12px; }
 .slog .empty { padding: 10px 12px; color: #6b7266; font-size: 13px; }
 .staff-log-total { font-size: 13px; margin: 6px 0 10px; }
+
+/* sortable table headings */
+th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+th.sortable:hover { color: var(--green-dark); }
+th.sortable .arr { font-size: 11px; color: #9aa296; margin-left: 4px; }
+th.sortable.on .arr { color: var(--green-dark); }

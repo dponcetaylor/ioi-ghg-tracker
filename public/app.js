@@ -377,32 +377,84 @@ document.getElementById("form-groundstaff").addEventListener("submit", async (e)
   } catch (err) { showResult(el, false, err.message); }
 });
 
+let GS_ENTRIES = [];
+let GS_SORT = { key: "month", dir: -1 }; // newest month first
+const monthIndex = (m) => Math.max(0, MONTHS.indexOf(m));
+const GS_COLS = [
+  { key: "month", label: "Month", val: (e) => Number(e.year) * 100 + monthIndex(e.month) },
+  { key: "category", label: "Type", val: (e) => labelize(e.category) },
+  { key: "subtype", label: "Category", val: (e) => labelize(e.subtype) },
+  { key: "amount", label: "Amount", val: (e) => Number(e.amount) || 0 },
+  { key: "tons", label: "tons CO2e", val: (e) => Number(e.category === "mitigation" ? e.mitigationTonsCO2e : e.emissionsTonsCO2e) || 0 },
+  { key: "by", label: "By", val: (e) => String(e.enteredBy || "") },
+  { key: "entered", label: "Entered", val: (e) => String(e.enteredAt || "") },
+];
+
 async function loadGroundStaffEntries() {
-  const entries = await api("/api/ground-staff-entries");
-  const rows = entries.slice().reverse().map((e) => {
+  GS_ENTRIES = await api("/api/ground-staff-entries");
+  const ysel = document.getElementById("gsf-year"), cur = ysel.value;
+  const years = [...new Set(GS_ENTRIES.map((e) => String(e.year)))].sort().reverse();
+  ysel.innerHTML = `<option value="all">All years</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join("");
+  ysel.value = cur && [...ysel.options].some((o) => o.value === cur) ? cur : (years.includes(String(new Date().getFullYear())) ? String(new Date().getFullYear()) : "all");
+  fillGsCategories();
+  renderGroundStaffEntries();
+}
+
+function fillGsCategories() {
+  const type = document.getElementById("gsf-type").value, csel = document.getElementById("gsf-cat"), cur = csel.value;
+  const cats = [...new Set(GS_ENTRIES.filter((e) => type === "all" || e.category === type).map((e) => e.subtype))].sort((a, b) => labelize(a).localeCompare(labelize(b)));
+  csel.innerHTML = `<option value="all">All categories</option>` + cats.map((c) => `<option value="${esc(c)}">${labelize(c)}</option>`).join("");
+  csel.value = cats.includes(cur) ? cur : "all";
+}
+
+function renderGroundStaffEntries() {
+  const year = document.getElementById("gsf-year").value, type = document.getElementById("gsf-type").value, cat = document.getElementById("gsf-cat").value;
+  const col = GS_COLS.find((c) => c.key === GS_SORT.key) || GS_COLS[0];
+  const list = GS_ENTRIES.filter((e) => (year === "all" || String(e.year) === year) && (type === "all" || e.category === type) && (cat === "all" || e.subtype === cat))
+    .sort((a, b) => {
+      const x = col.val(a), y = col.val(b);
+      const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+      return c !== 0 ? c * GS_SORT.dir : String(b.enteredAt || "").localeCompare(String(a.enteredAt || ""));
+    });
+  const emis = list.filter((e) => e.category !== "mitigation").reduce((a, e) => a + (Number(e.emissionsTonsCO2e) || 0), 0);
+  const mit = list.filter((e) => e.category === "mitigation").reduce((a, e) => a + (Number(e.mitigationTonsCO2e) || 0), 0);
+  document.getElementById("gs-total").innerHTML = list.length
+    ? `Showing <strong>${list.length}</strong> of ${GS_ENTRIES.length} entries · emissions <strong>${fmt(Math.round(emis * 10000) / 10000)}</strong> t CO2e${mit ? ` · mitigation <strong>${fmt(Math.round(mit * 10000) / 10000)}</strong> t CO2e` : ""}`
+    : "";
+  const head = GS_COLS.map((c) => `<th class="sortable ${c.key === GS_SORT.key ? "on" : ""}" data-sort="${c.key}">${c.label}<span class="arr">${c.key === GS_SORT.key ? (GS_SORT.dir === 1 ? "▲" : "▼") : "↕"}</span></th>`).join("") + "<th></th>";
+  const rows = list.map((e) => {
     const value = e.category === "mitigation" ? e.mitigationTonsCO2e : e.emissionsTonsCO2e;
+    const when = e.enteredAt ? new Date(e.enteredAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
     return `<tr>
-      <td>${e.month} ${e.year}</td><td>${labelize(e.category)}</td><td>${labelize(e.subtype)}</td>
-      <td><input type="number" step="any" value="${e.amount}" data-edit-gs="${e.id}" style="width:80px;" /> ${e.unit}</td>
-      <td>${fmt(value)}</td><td>${e.enteredBy}</td>
+      <td>${esc(e.month)} ${e.year}</td><td>${labelize(e.category)}</td><td>${labelize(e.subtype)}</td>
+      <td><input type="number" step="any" value="${e.amount}" data-edit-gs="${e.id}" style="width:80px;" /> ${esc(e.unit || "")}</td>
+      <td>${fmt(value)}</td><td>${esc(e.enteredBy || "")}</td><td>${when}</td>
       <td><button class="btn small" data-save-gs="${e.id}">Save</button> <button class="btn small danger" data-del-gs="${e.id}">Delete</button></td>
     </tr>`;
   }).join("");
-  document.getElementById("gs-table").innerHTML = entries.length
-    ? `<table><thead><tr><th>Month</th><th>Type</th><th>Category</th><th>Amount</th><th>tons CO2e</th><th>By</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
-    : `<p class="hint">No entries yet this session.</p>`;
-
-  document.querySelectorAll("[data-del-gs]").forEach((btn) =>
-    btn.addEventListener("click", async () => { await api(`/api/ground-staff-entries/${btn.dataset.delGs}`, { method: "DELETE" }); loadGroundStaffEntries(); loadChecklist(); })
-  );
-  document.querySelectorAll("[data-save-gs]").forEach((btn) =>
-    btn.addEventListener("click", async () => {
-      const input = document.querySelector(`[data-edit-gs="${btn.dataset.saveGs}"]`);
-      await api(`/api/ground-staff-entries/${btn.dataset.saveGs}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: input.value }) });
-      loadGroundStaffEntries(); loadChecklist();
-    })
-  );
+  document.getElementById("gs-table").innerHTML = GS_ENTRIES.length
+    ? (list.length ? `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>` : `<p class="hint">No entries match these filters.</p>`)
+    : `<p class="hint">No entries yet.</p>`;
 }
+
+document.getElementById("gs-table").addEventListener("click", async (ev) => {
+  const th = ev.target.closest("th[data-sort]");
+  if (th) { const k = th.dataset.sort; GS_SORT = GS_SORT.key === k ? { key: k, dir: -GS_SORT.dir } : { key: k, dir: (k === "month" || k === "amount" || k === "tons" || k === "entered") ? -1 : 1 }; renderGroundStaffEntries(); return; }
+  const del = ev.target.closest("[data-del-gs]");
+  if (del) {
+    if (!confirm("Delete this entry?")) return;
+    await api(`/api/ground-staff-entries/${del.dataset.delGs}`, { method: "DELETE" }); loadGroundStaffEntries(); loadChecklist(); return;
+  }
+  const save = ev.target.closest("[data-save-gs]");
+  if (save) {
+    const input = document.querySelector(`[data-edit-gs="${save.dataset.saveGs}"]`);
+    await api(`/api/ground-staff-entries/${save.dataset.saveGs}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: input.value }) });
+    loadGroundStaffEntries(); loadChecklist();
+  }
+});
+document.getElementById("gsf-year").addEventListener("change", renderGroundStaffEntries);
+document.getElementById("gsf-type").addEventListener("change", () => { fillGsCategories(); renderGroundStaffEntries(); });
+document.getElementById("gsf-cat").addEventListener("change", renderGroundStaffEntries);
 
 document.getElementById("cl-month").addEventListener("change", loadChecklist);
 document.getElementById("cl-year").addEventListener("change", loadChecklist);
