@@ -248,7 +248,7 @@
         <label style="flex:0 0 auto;min-width:0;"><span><input type="checkbox" id="embark-submitted" checked style="width:auto;" /> Submitted applications only</span></label>
         <label style="max-width:150px;">Only programs starting in or after (2024–2025 are final)<input type="number" id="embark-fromyear" value="2026" /></label>
       </div>
-      <input type="file" id="embark-file" accept=".csv,text/csv" />
+      <input type="file" id="embark-file" accept=".csv,.txt,.tsv,text/csv,text/plain" />
       <div id="embark-result" class="result"></div>
       <p class="hint"><strong>Automatic sync:</strong> once Embark gives us API access, it is switched on in Render with the settings listed in DEPLOY.md, and the app then refreshes itself every hour.</p>
       <button type="button" class="btn small" id="embark-sync-btn">Sync from Embark API now</button>
